@@ -1,18 +1,12 @@
 import React from "react";
-
-const ALGORITHM_LABELS = {
-  bfs: "BFS (Breadth-First Search)",
-  dfs: "DFS (Depth-First Search)",
-  greedy: "Greedy Best-First Search",
-  astar: "A* Search",
-};
+import { ALGORITHM_LABELS } from "../utils/comparison.js";
 
 function getCellStyle(type) {
   switch (type) {
     case "start":
-      return "bg-emerald-600 text-white font-bold";
+      return "bg-emerald-600 text-white font-bold cursor-grab";
     case "goal":
-      return "bg-rose-600 text-white font-bold";
+      return "bg-rose-600 text-white font-bold cursor-grab";
     case "wall":
       return "bg-slate-800";
     case "visited":
@@ -31,32 +25,40 @@ export default function GridBoard({
   pathCost,
   visitedCount,
   isRunning,
-  onMouseDownCell,
-  onMouseEnterCell,
-  onMouseUpGrid,
+  onPointerDownCell,
+  onPointerEnterCell,
+  onPointerUpGrid,
 }) {
   const colsCount = grid[0]?.length || 25;
 
+  // دعم اللمس: أثناء السحب بالإصبع لا تصل أحداث دخول للخلايا،
+  // فنحدد الخلية تحت نقطة اللمس مباشرة.
+  const handlePointerMove = (event) => {
+    if (isRunning || event.buttons === 0) return;
+    const el = document.elementFromPoint(event.clientX, event.clientY);
+    const cellEl = el?.closest?.("[data-row]");
+    if (cellEl) {
+      onPointerEnterCell(Number(cellEl.dataset.row), Number(cellEl.dataset.col));
+    }
+  };
+
   return (
-    <div
-      onMouseUp={onMouseUpGrid}
-      onMouseLeave={onMouseUpGrid}
-      className="flex-1 flex flex-col gap-4 select-none"
+    <section
+      onPointerUp={onPointerUpGrid}
+      onPointerLeave={onPointerUpGrid}
+      className="flex-1 min-w-0 flex flex-col gap-4 select-none"
     >
-      {/* شريط الحالة العلوي */}
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex items-center gap-2">
           <span className="text-slate-500">الخوارزمية:</span>
-          <span className="font-semibold text-blue-800">
+          <span className="font-semibold text-blue-800" dir="ltr">
             {ALGORITHM_LABELS[selectedAlgorithm] || selectedAlgorithm}
           </span>
         </div>
-
         <div className="flex items-center gap-2">
           <span className="text-slate-500">الحالة:</span>
           <span className="font-semibold text-slate-800">{statusText}</span>
         </div>
-
         <div className="flex items-center gap-4">
           <div>
             <span className="text-slate-500">كلفة المسار: </span>
@@ -69,37 +71,34 @@ export default function GridBoard({
         </div>
       </div>
 
-      {/* الشبكة التفاعلية */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm overflow-auto flex items-center justify-center">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm overflow-auto">
         <div
-          className="grid border border-slate-300 bg-slate-200"
-          style={{
-            gridTemplateColumns: `repeat(${colsCount}, minmax(22px, 1fr))`,
-            gap: "1px",
-          }}
+          className="grid border border-slate-300 bg-slate-200 mx-auto w-fit touch-none"
+          style={{ gridTemplateColumns: `repeat(${colsCount}, minmax(20px, 1fr))`, gap: "1px" }}
+          onPointerMove={handlePointerMove}
         >
           {grid.map((row, rIdx) =>
-            row.map((cell, cIdx) => {
-              const label =
-                cell.type === "start" ? "S" : cell.type === "goal" ? "G" : "";
-
-              return (
-                <div
-                  key={`${rIdx}-${cIdx}`}
-                  onMouseDown={() => !isRunning && onMouseDownCell(rIdx, cIdx)}
-                  onMouseEnter={() => !isRunning && onMouseEnterCell(rIdx, cIdx)}
-                  className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center text-xs transition-colors duration-100 cursor-pointer ${getCellStyle(
-                    cell.type
-                  )}`}
-                  title={`(${rIdx}, ${cIdx}) - ${cell.type}`}
-                >
-                  {label}
-                </div>
-              );
-            })
+            row.map((cell, cIdx) => (
+              <div
+                key={`${rIdx}-${cIdx}`}
+                data-row={rIdx}
+                data-col={cIdx}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  if (!isRunning) onPointerDownCell(rIdx, cIdx);
+                }}
+                className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center text-xs transition-colors duration-100 cursor-pointer ${getCellStyle(cell.type)}`}
+                title={`(${rIdx}, ${cIdx}) - ${cell.type}`}
+              >
+                {cell.type === "start" ? "S" : cell.type === "goal" ? "G" : ""}
+              </div>
+            ))
           )}
         </div>
+        <p className="text-xs text-slate-400 text-center mt-3">
+          ارسم الجدران بالنقر والسحب، واسحب S أو G لنقل البداية أو الهدف.
+        </p>
       </div>
-    </div>
+    </section>
   );
 }
